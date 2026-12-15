@@ -6,7 +6,11 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -24,7 +28,11 @@ from .const import (
     h15_sensor_is_optional,
 )
 from .coordinator import DreameWetDryCoordinator
-from .dashboard import async_register_dashboard, async_remove_dashboard, async_setup_dashboard
+from .dashboard import (
+    async_register_dashboard,
+    async_remove_dashboard,
+    async_setup_dashboard,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
