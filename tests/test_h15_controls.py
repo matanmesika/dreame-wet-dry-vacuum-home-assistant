@@ -135,6 +135,8 @@ def test_upgrade_only_disables_superseded_h15_setting_sensors(component, monkeyp
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "async_setup_dashboard", AsyncMock())
+    monkeypatch.setattr(module, "async_register_dashboard", AsyncMock())
     assert "vacuum" not in module.PLATFORMS
     api = types.SimpleNamespace(
         login=AsyncMock(), get_devices=AsyncMock(return_value=[{"did": "test-device", "model": model}] if discovery == "list" else []),

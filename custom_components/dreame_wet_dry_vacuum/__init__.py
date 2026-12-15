@@ -10,12 +10,12 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady,
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .dashboard import async_register_dashboard, async_remove_dashboard, async_setup_dashboard
 from .api import DreameAPI, DreameAPIError, DreameAuthError
 from .const import (
     CONF_COUNTRY,
     CONF_DEVICE_ID,
     CONF_REGION,
+    DOMAIN,
     H15_ALERT_BINARY_SENSORS,
     H15_CONTROL_KEYS,
     H15_PRIMARY_ALERT_KEYS,
@@ -24,6 +24,7 @@ from .const import (
     h15_sensor_is_optional,
 )
 from .coordinator import DreameWetDryCoordinator
+from .dashboard import async_register_dashboard, async_remove_dashboard, async_setup_dashboard
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,12 +44,6 @@ PLATFORMS = [
 ]
 
 type DreameWetDryConfigEntry = ConfigEntry[DreameWetDryCoordinator]
-
-
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Register the bundled dashboard's static files."""
-    await async_setup_dashboard(hass)
-    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry) -> bool:
@@ -214,6 +209,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry)
     # disk I/O), so keep it off the event loop.
     await hass.async_add_executor_job(coordinator.start_mqtt)
 
+    await async_setup_dashboard(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     try:
         await async_register_dashboard(hass)
@@ -236,5 +232,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry
 
 async def async_remove_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry) -> None:
     """Remove the bundled resource when the last device is removed."""
-    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries("dreame_wet_dry_vacuum")):
+    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_dashboard(hass)

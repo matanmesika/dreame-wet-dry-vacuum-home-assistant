@@ -3,17 +3,17 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
-from homeassistant.components.http import StaticPathConfig
-from homeassistant.components.lovelace.const import LOVELACE_DATA
-from homeassistant.core import HomeAssistant
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 RESOURCE_PATH = "/dreame_wet_dry_vacuum/dreame-device-card.js"
 RESOURCE_URL = f"{RESOURCE_PATH}?v=1.3.0"
 _YAML_EXTRA_KEY = "dreame_wet_dry_vacuum_dashboard_extra"
 _LOCK_KEY = "dreame_wet_dry_vacuum_dashboard_lock"
+_STATIC_KEY = "dreame_wet_dry_vacuum_dashboard_static"
 
 
 def _is_ours(item: dict) -> bool:
@@ -23,11 +23,17 @@ def _is_ours(item: dict) -> bool:
 
 async def async_setup_dashboard(hass: HomeAssistant) -> None:
     """Serve the packaged card from the integration directory."""
-    await hass.http.async_register_static_paths([
-        StaticPathConfig(
-            "/dreame_wet_dry_vacuum", str(Path(__file__).parent / "www"), True
-        )
-    ])
+    from homeassistant.components.http import StaticPathConfig
+
+    async with hass.data.setdefault(_LOCK_KEY, asyncio.Lock()):
+        if hass.data.get(_STATIC_KEY):
+            return
+        await hass.http.async_register_static_paths([
+            StaticPathConfig(
+                "/dreame_wet_dry_vacuum", str(Path(__file__).parent / "www"), True
+            )
+        ])
+        hass.data[_STATIC_KEY] = True
 
 
 async def async_register_dashboard(hass: HomeAssistant) -> None:
@@ -37,6 +43,9 @@ async def async_register_dashboard(hass: HomeAssistant) -> None:
 
 
 async def _async_register_dashboard(hass: HomeAssistant) -> None:
+    from homeassistant.components.frontend import add_extra_js_url
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+
     lovelace = hass.data[LOVELACE_DATA]
     resources = lovelace.resources
     if lovelace.resource_mode == "yaml":
@@ -61,6 +70,9 @@ async def async_remove_dashboard(hass: HomeAssistant) -> None:
 
 
 async def _async_remove_dashboard(hass: HomeAssistant) -> None:
+    from homeassistant.components.frontend import remove_extra_js_url
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+
     if hass.data.pop(_YAML_EXTRA_KEY, False):
         remove_extra_js_url(hass, RESOURCE_URL)
     lovelace = hass.data[LOVELACE_DATA]

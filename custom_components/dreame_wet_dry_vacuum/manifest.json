@@ -8,6 +8,7 @@
   "config_flow": true,
   "dependencies": [
     "frontend",
+    "http",
     "lovelace"
   ],
   "documentation": "https://github.com/matanmesika/dreame-wet-dry-vacuum-home-assistant",
