@@ -6,10 +6,11 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .dashboard import async_register_dashboard, async_remove_dashboard, async_setup_dashboard
 from .api import DreameAPI, DreameAPIError, DreameAuthError
 from .const import (
     CONF_COUNTRY,
@@ -42,6 +43,12 @@ PLATFORMS = [
 ]
 
 type DreameWetDryConfigEntry = ConfigEntry[DreameWetDryCoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register the bundled dashboard's static files."""
+    await async_setup_dashboard(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry) -> bool:
@@ -208,6 +215,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry)
     await hass.async_add_executor_job(coordinator.start_mqtt)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    try:
+        await async_register_dashboard(hass)
+    except (HomeAssistantError, KeyError, RuntimeError, ValueError):
+        _LOGGER.exception("Could not register the Dreame dashboard resource")
 
     return True
 
@@ -221,3 +232,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry
         if coordinator.mqtt:
             await hass.async_add_executor_job(coordinator.mqtt.stop)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: DreameWetDryConfigEntry) -> None:
+    """Remove the bundled resource when the last device is removed."""
+    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries("dreame_wet_dry_vacuum")):
+        await async_remove_dashboard(hass)

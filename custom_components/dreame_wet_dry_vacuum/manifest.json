@@ -6,7 +6,10 @@
     "@matanmesika"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "frontend",
+    "lovelace"
+  ],
   "documentation": "https://github.com/matanmesika/dreame-wet-dry-vacuum-home-assistant",
   "integration_type": "device",
   "iot_class": "cloud_push",
@@ -18,5 +21,5 @@
     "pycryptodome>=3.19.0",
     "paho-mqtt>=2.0.0"
   ],
-  "version": "0.2.3"
+  "version": "0.2.4"
 }

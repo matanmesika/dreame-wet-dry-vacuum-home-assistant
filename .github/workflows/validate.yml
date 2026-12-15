@@ -15,6 +15,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dashboard-syntax:
+    name: Bundled dashboard syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check custom_components/dreame_wet_dry_vacuum/www/dreame-device-card.js
+
   hacs:
     name: HACS
     runs-on: ubuntu-latest

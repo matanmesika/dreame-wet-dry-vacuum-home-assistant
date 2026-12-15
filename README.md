@@ -2,7 +2,7 @@
 
 # Dreame Wet & Dry Vacuum — Home Assistant integration
 
-Unofficial Home Assistant integration for Dreame wet & dry stick vacuums (H14 and experimental H15 support). Pair it with the [Dreame Wet & Dry Dashboard](https://github.com/matanmesika/dreame-device-card) to see the interface pictured below.
+Unofficial Home Assistant integration for Dreame wet & dry stick vacuums (H14 and experimental H15 support). The [Dreame Wet & Dry Dashboard](https://github.com/matanmesika/dreame-device-card) is bundled with the integration from version 0.2.4. After configuring a device, select **Dreame Device Card** in the dashboard card picker. Remove any previously added standalone Dreame card resource to avoid loading two versions.
 
 ## Dashboard screenshots
 
