@@ -1,10 +1,10 @@
 """Check the release planner without network access or Home Assistant."""
 import base64
 import json
-from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from pathlib import Path
 
 mod = runpy.run_path(str(Path(__file__).parents[1] / 'scripts/sync_card_release.py'))
 prepare = mod['prepare']
