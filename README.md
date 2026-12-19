@@ -255,6 +255,12 @@ Both run in CI on every push, alongside the HACS and hassfest validations.
 
 ---
 
+## Bundled dashboard release synchronization
+
+A stable GitHub release of [Dreame Device Card](https://github.com/matanmesika/dreame-device-card/releases) is the source for the bundled dashboard. The [Sync stable Dreame card release workflow](.github/workflows/sync-card-release.yml) checks the latest stable release every 30 minutes (GitHub may delay scheduled runs). It ignores drafts and prereleases, embeds the H15 image, updates the resource cache version, increments the integration patch version, and publishes only after card and integration tests, HACS and hassfest pass. The process does not require a personal access token. Users of the bundled card only need to update the integration through HACS.
+
+To test on demand, use **Actions → Sync stable Dreame card release → Run workflow**. Dry run is enabled by default and does not publish or change main. Disable dry run on main to request an immediate verified sync. An unchanged card version does not create another release. If the integration has unrelated unreleased version changes or the card layout has changed unexpectedly, the sync fails safely for manual review.
+
 ## Versioning
 
 The integration version lives in `custom_components/dreame_wet_dry_vacuum/manifest.json`. When you publish a new GitHub release, bump that version to match the release tag so HACS can track updates.
