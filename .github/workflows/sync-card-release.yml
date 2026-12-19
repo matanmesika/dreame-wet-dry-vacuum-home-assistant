@@ -1,0 +1,182 @@
+name: Sync stable Dreame card release
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate without committing or publishing
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - ".github/workflows/sync-card-release.yml"
+      - "scripts/sync_card_release.py"
+      - "tests/test_sync_card_release.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dreame-card-release-sync
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      mode: ${{ steps.prepare.outputs.mode }}
+      card_tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.prepare.outputs.version }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      card_sha: ${{ steps.prepare.outputs.card_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Find latest stable card release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release=$(gh api repos/matanmesika/dreame-device-card/releases/latest)
+          tag=$(jq -er 'select(.draft == false and .prerelease == false) | .tag_name' <<< "$release")
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: matanmesika/dreame-device-card
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: source-card
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Prepare exact bundle and version
+        id: prepare
+        env:
+          CARD_TAG: ${{ steps.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_sync_card_release.py
+          old_version=$(python -c 'import json; print(json.load(open("custom_components/dreame_wet_dry_vacuum/manifest.json"))["version"])')
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          proposal=$(python scripts/sync_card_release.py --source source-card --tag "$CARD_TAG")
+          version=$(jq -er .integration_version <<< "$proposal")
+          mode=none
+          if [[ $(jq -r .changed <<< "$proposal") == true ]]; then
+            test "v$old_version" = "$latest" || { echo "::error::Integration has unreleased changes; publish or resolve those first."; exit 1; }
+            mode=update
+          elif [[ "v$version" != "$latest" ]]; then
+            # Recover if a previous sync pushed its validated commit but the release API failed.
+            test "$(git log -1 --format=%s)" = "Bundle Dreame card $CARD_TAG (integration v$version)" || { echo "::error::Integration version has not been released; review manually."; exit 1; }
+            files=$(git diff --name-only HEAD^ HEAD)
+            grep -Fxq custom_components/dreame_wet_dry_vacuum/dashboard.py <<< "$files"
+            grep -Fxq custom_components/dreame_wet_dry_vacuum/manifest.json <<< "$files"
+            test -z "$(grep -vxE 'custom_components/dreame_wet_dry_vacuum/(dashboard\.py|manifest\.json|www/dreame-device-card\.js)' <<< "$files" || true)"
+            mode=resume
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "card_sha=$(git -C source-card rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Card $CARD_TAG; integration v$version; mode $mode" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run card checks
+        if: steps.prepare.outputs.mode != 'none' || github.event_name != 'schedule'
+        working-directory: source-card
+        run: |
+          node --check dist/dreame-device-card.js
+          node --test tests/test_device_card.cjs tests/test_readme_gallery.cjs
+          git diff --exit-code
+      - name: Run integration regression tests
+        if: steps.prepare.outputs.mode != 'none' || github.event_name != 'schedule'
+        run: |
+          pip install pytest aiohttp pycryptodome voluptuous "paho-mqtt>=2.0" ruff
+          python -m compileall -q custom_components
+          pytest -q
+          ruff check custom_components scripts tests
+          node --check custom_components/dreame_wet_dry_vacuum/www/dreame-device-card.js
+      - uses: home-assistant/actions/hassfest@master
+        if: steps.prepare.outputs.mode != 'none' || github.event_name != 'schedule'
+      - uses: hacs/action@main
+        if: steps.prepare.outputs.mode != 'none' || github.event_name != 'schedule'
+        with:
+          category: integration
+      - name: Export only the verified card update
+        if: steps.prepare.outputs.mode == 'update'
+        run: |
+          git diff --binary -- custom_components/dreame_wet_dry_vacuum/{dashboard.py,manifest.json,www/dreame-device-card.js} > "$RUNNER_TEMP/card-sync.patch"
+          test -s "$RUNNER_TEMP/card-sync.patch"
+      - uses: actions/upload-artifact@v4
+        if: steps.prepare.outputs.mode == 'update'
+        with:
+          name: verified-card-update
+          path: ${{ runner.temp }}/card-sync.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) &&
+      (needs.verify.outputs.mode == 'update' || needs.verify.outputs.mode == 'resume')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.base_sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        if: needs.verify.outputs.mode == 'update'
+        with:
+          name: verified-card-update
+          path: ${{ runner.temp }}/verified-card
+      - name: Commit and publish the verified bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.verify.outputs.mode }}
+          BASE_SHA: ${{ needs.verify.outputs.base_sha }}
+          CARD_SHA: ${{ needs.verify.outputs.card_sha }}
+          CARD_TAG: ${{ needs.verify.outputs.card_tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$CARD_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$CARD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE_SHA" || { echo "::error::main changed during validation; next run will retry."; exit 1; }
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          if [[ "$MODE" == update ]]; then
+            git apply --check "$RUNNER_TEMP/verified-card/card-sync.patch"
+            git apply "$RUNNER_TEMP/verified-card/card-sync.patch"
+            files=$(git diff --name-only)
+            grep -Fxq custom_components/dreame_wet_dry_vacuum/dashboard.py <<< "$files"
+            grep -Fxq custom_components/dreame_wet_dry_vacuum/manifest.json <<< "$files"
+            test -z "$(grep -vxE 'custom_components/dreame_wet_dry_vacuum/(dashboard\.py|manifest\.json|www/dreame-device-card\.js)' <<< "$files" || true)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add custom_components/dreame_wet_dry_vacuum/{dashboard.py,manifest.json,www/dreame-device-card.js}
+            git commit -m "Bundle Dreame card $CARD_TAG (integration v$VERSION)"
+            git push origin HEAD:refs/heads/main
+          else
+            test "$MODE" = resume
+          fi
+          test "$(python3 -c 'import json; print(json.load(open("custom_components/dreame_wet_dry_vacuum/manifest.json"))["version"])')" = "$VERSION"
+          git_sha=$(git rev-parse HEAD)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$git_sha" --title "Dreame Wet & Dry v$VERSION" --notes "Bundled Dreame Device Card $CARD_TAG (source commit $CARD_SHA). Card and integration validation passed. No separate dashboard update is required." --latest
