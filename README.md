@@ -50,7 +50,9 @@ The integration **ships its own icon** in `custom_components/dreame_wet_dry_vacu
 
 After installing/updating this repository through HACS, **restart Home Assistant** and check **Settings → Devices & services** for the integration icon. To troubleshoot a missing icon, confirm that `/config/custom_components/dreame_wet_dry_vacuum/brand/icon.png` exists. In Home Assistant 2026.3+, the authenticated brand image endpoint is `/api/brands/integration/dreame_wet_dry_vacuum/icon.png` (requires authentication; `?placeholder=no` avoids a misleading placeholder). A missing icon **only in the HACS download listing** may be the [known HACS frontend issue](https://github.com/hacs/integration/issues/5402), even when Home Assistant displays the integration icon correctly. Do not interpret the HACS placeholder as proof that the integration's icon was deleted.
 
-## Install manually through HACS
+## Install through HACS
+
+First, search HACS for **Dreame Wet & Dry Vacuum**. This integration is not yet in the default catalog; until it is included, use the custom repository fallback below. The dashboard card is bundled automatically from v0.2.4, so a separate card installation is not required.
 
 [![Add Dreame Wet & Dry Vacuum to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=matanmesika&repository=dreame-wet-dry-vacuum-home-assistant&category=integration)
 
@@ -137,14 +139,10 @@ Python dependencies (`pycryptodome`, `paho-mqtt`) are installed automatically by
 ### Option A — HACS (recommended)
 
 1. Make sure [HACS](https://hacs.xyz/) is installed.
-2. In Home Assistant go to **HACS → Integrations → ⋮ (top-right) → Custom repositories**.
-3. Add this repository:
-   - **Repository:** `https://github.com/matanmesika/dreame-wet-dry-vacuum-home-assistant`
-   - **Category:** `Integration`
-4. Find **Dreame Wet & Dry Vacuum** in the HACS list and click **Download**.
-5. **Restart Home Assistant.**
-
-Once this repository is published to the [HACS default store](https://hacs.xyz/docs/publish/include), steps 2–3 will no longer be needed — it will be searchable directly in HACS.
+2. Search HACS for **Dreame Wet & Dry Vacuum**. The default catalog does not yet include this integration; if it is not listed, open **HACS → ⋮ → Custom repositories** and add `https://github.com/matanmesika/dreame-wet-dry-vacuum-home-assistant` as an **Integration**.
+3. Select **Dreame Wet & Dry Vacuum**, confirm that the repository is this integration, and download it.
+4. **Restart Home Assistant**, configure the integration, and add **Dreame Device Card** from the dashboard card picker. No separate card download or resource registration is needed.
+5. If migrating from a standalone installation, remove its old dashboard resource before using the bundled card.
 
 ### Option B — Manual
 
