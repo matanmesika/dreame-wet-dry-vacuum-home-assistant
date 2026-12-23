@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 RESOURCE_PATH = "/dreame_wet_dry_vacuum/dreame-device-card.js"
-RESOURCE_URL = f"{RESOURCE_PATH}?v=1.3.0"
+RESOURCE_URL = f"{RESOURCE_PATH}?v=1.3.1"
 _YAML_EXTRA_KEY = "dreame_wet_dry_vacuum_dashboard_extra"
 _LOCK_KEY = "dreame_wet_dry_vacuum_dashboard_lock"
 _STATIC_KEY = "dreame_wet_dry_vacuum_dashboard_static"

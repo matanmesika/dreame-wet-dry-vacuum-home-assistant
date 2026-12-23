@@ -213,6 +213,12 @@ const H14_ROLES = {
   timed_dry: ["switch", "time_dry_after_clean"],
   start_clean: ["button", "start_self_clean"], start_dry: ["button", "start_self_dry"],
 };
+// The integration keys these H14 sensors by their Dreame property
+// ("<cloud id>_3.1"), not by name ("<cloud id>_battery"). Try both.
+const H14_UNIQUE_ID_ALIASES = {
+  battery: ["3.1"], work: ["2.1"], clean_progress: ["1.29"], dry_progress: ["1.30"],
+  clean_count: ["1.54"], runtime: ["1.53"], errors: ["4.2"], warnings: ["4.1"],
+};
 function deviceProfile(device, entries = []) {
   if (!device) return undefined;
   const model = String(device.model || "").toLowerCase();
@@ -271,8 +277,10 @@ function resolveRoles(device, entries, overrides = {}, profile = deviceProfile(d
   const result = {};
   const cloudID = device?.identifiers?.find(([domain]) => domain === DREAME_DOMAIN)?.[1];
   if (cloudID) {
-    for (const [role, [domain, suffix]] of Object.entries(profileRoles(profile))) {
+    const roles = profileRoles(profile);
+    for (const [role, [domain, suffix]] of Object.entries(roles)) {
       const suffixes = ["filter", "brush"].includes(role) ? [`${suffix}_percent`, suffix] : [suffix];
+      if (roles === H14_ROLES) suffixes.push(...(H14_UNIQUE_ID_ALIASES[role] || []));
       const entry = suffixes.map((candidate) => entries.find((e) => e.device_id === device.id && e.platform === DREAME_DOMAIN &&
         e.unique_id === `${cloudID}_${candidate}` && e.entity_id.startsWith(`${domain}.`) && !e.disabled_by && !e.hidden_by)).find(Boolean);
       if (entry) result[role] = entry.entity_id;
